@@ -8,6 +8,22 @@ variable "ssh_cidr" {
   }
 }
 
+variable "allowed_egress_cidrs" {
+  description = "Approved outbound destination CIDRs"
+  type        = list(string)
+
+  validation {
+    condition = (
+      length(var.allowed_egress_cidrs) > 0 &&
+      alltrue([
+        for cidr in var.allowed_egress_cidrs :
+        can(cidrnetmask(cidr)) && try(tonumber(split("/", cidr)[1]) > 0, false)
+      ])
+    )
+    error_message = "Provide valid, restricted IPv4 CIDRs."
+  }
+}
+
 data "aws_availability_zones" "available" {}
 
 data "aws_ami" "ubuntu" {
@@ -99,19 +115,19 @@ resource "aws_security_group" "server" {
   }
 
   egress {
-    description = "HTTPS outbound for updates and external APIs"
+    description = "HTTPS to approved destinations"
     from_port   = 443
     to_port     = 443
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = var.allowed_egress_cidrs
   }
 
   egress {
-    description = "HTTP outbound for OS package mirrors"
+    description = "HTTP to approved destinations"
     from_port   = 80
     to_port     = 80
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = var.allowed_egress_cidrs
   }
 
   egress {
