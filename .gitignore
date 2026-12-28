@@ -14,3 +14,7 @@ __pycache__/
 actions-runner/
 .scannerwork/
 coverage.xml
+
+actions-runner/
+.scannerwork/
+coverage.xml
