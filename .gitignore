@@ -10,3 +10,7 @@ __pycache__/
 !terraform.tfvars.example
 .terraform.lock.hcl
 .DS_Store
+
+actions-runner/
+.scannerwork/
+coverage.xml
