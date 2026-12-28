@@ -96,8 +96,6 @@ jobs:
               throw "Missing SONAR_HOST_URL variable"
           }
 
-          Write-Host "Checking SonarQube connectivity..."
-
           $url = $env:SONAR_HOST_URL.TrimEnd('/')
 
           $response = Invoke-RestMethod `
@@ -117,6 +115,10 @@ jobs:
 
           $path = Join-Path $env:GITHUB_WORKSPACE "coverage.xml"
 
+          if (-not (Test-Path $path)) {
+              throw "Coverage report not found"
+          }
+
           $coverage = New-Object System.Xml.XmlDocument
           $coverage.Load($path)
 
@@ -129,7 +131,6 @@ jobs:
           $coverage.Save($path)
 
           Write-Host "Coverage paths normalized successfully"
-          Get-Content $path
 
       - name: SonarQube scan and Quality Gate
         uses: SonarSource/sonarqube-scan-action@v8.3.0
@@ -156,7 +157,7 @@ jobs:
   # ==============================
   # 4. TRIVY FILESYSTEM SCAN
   # ==============================
-    trivy-filesystem:
+  trivy-filesystem:
     name: Trivy filesystem scan
     runs-on: ubuntu-latest
 
@@ -174,6 +175,7 @@ jobs:
           exit-code: '1'
           format: table
           skip-dirs: actions-runner,.git,.scannerwork
+
   # ==============================
   # 5. DOCKER BUILD AND IMAGE SCAN
   # ==============================
