@@ -28,10 +28,21 @@ spec:
       labels:
         app: cloudpulse-postgres
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: postgres
           image: postgres:16-alpine
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
           ports:
             - containerPort: 5432
           env:
@@ -50,7 +61,6 @@ spec:
                 secretKeyRef:
                   name: cloudpulse-db-secret
                   key: POSTGRES_PASSWORD
-          
           readinessProbe:
             exec:
               command:
@@ -67,7 +77,6 @@ spec:
                 - 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
             initialDelaySeconds: 20
             periodSeconds: 10
-
           resources:
             requests:
               cpu: 100m

@@ -1,3 +1,13 @@
+variable "ssh_cidr" {
+  description = "Trusted public IP CIDR for SSH access (e.g., 203.0.113.10/32)"
+  type        = string
+
+  validation {
+    condition     = var.ssh_cidr != "0.0.0.0/0"
+    error_message = "Unrestricted SSH access (0.0.0.0/0) is not allowed. Provide a specific trusted IP CIDR."
+  }
+}
+
 data "aws_availability_zones" "available" {}
 
 data "aws_ami" "ubuntu" {
@@ -30,7 +40,7 @@ resource "aws_subnet" "public" {
   vpc_id                  = aws_vpc.main.id
   cidr_block              = "10.20.1.0/24"
   availability_zone       = data.aws_availability_zones.available.names[0]
-  map_public_ip_on_launch = true
+  map_public_ip_on_launch = false
 
   tags = {
     Name = "${var.project_name}-public"
@@ -65,7 +75,7 @@ resource "aws_security_group" "server" {
   vpc_id      = aws_vpc.main.id
 
   ingress {
-    description = "SSH - restrict ssh_cidr for real use"
+    description = "SSH from trusted IP CIDR"
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
@@ -89,10 +99,27 @@ resource "aws_security_group" "server" {
   }
 
   egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
+    description = "HTTPS outbound for updates and external APIs"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    description = "HTTP outbound for OS package mirrors"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    description = "DNS resolution within VPC"
+    from_port   = 53
+    to_port     = 53
+    protocol    = "udp"
+    cidr_blocks = [var.vpc_cidr]
   }
 }
 
@@ -102,7 +129,12 @@ resource "aws_instance" "server" {
   subnet_id                   = aws_subnet.public.id
   vpc_security_group_ids      = [aws_security_group.server.id]
   key_name                    = var.key_name
-  associate_public_ip_address = true
+  associate_public_ip_address = false
+
+  metadata_options {
+    http_endpoint = "enabled"
+    http_tokens   = "required"
+  }
 
   root_block_device {
     volume_type = "gp3"
