@@ -219,3 +219,33 @@ For Minikube, `kubectl top` requires Metrics Server to be running. If it returns
 - Validated API health and readiness and demonstrated Git-driven replica changes through the GitOps workflow.
 
 Only include additional AWS/Terraform, Ansible, Grafana, or load-testing accomplishments on a resume after validating and capturing evidence for those parts.
+## DevSecOps CI Pipeline
+
+CloudOpsHub implements an automated security-first CI pipeline using GitHub Actions.
+
+![DevSecOps CI Pipeline](docs/ci-security-pipeline.svg)
+
+### Security and Quality Checks
+
+| Tool | Purpose |
+|---|---|
+| Pytest | Automated unit testing |
+| Pytest-Cov | Code coverage reporting |
+| SonarQube | Static analysis and Quality Gate enforcement |
+| Hadolint | Dockerfile linting |
+| Trivy | Dependency, secret, IaC and container vulnerability scanning |
+| Docker Hub | Secure container image publishing |
+
+### Security Enforcement
+
+- Blocks image publishing when a required security or quality check fails.
+- Scans HIGH and CRITICAL vulnerabilities under the configured Trivy policy.
+- Scans Kubernetes, Helm and Terraform configurations.
+- Enforces SonarQube Quality Gates.
+- Uses a Windows self-hosted runner for local SonarQube integration.
+- Publishes commit SHA and latest image tags after successful validation.
+- Stores credentials using GitHub Actions Secrets.
+
+### CI Workflow
+
+The pipeline performs automated testing, security scanning, container building and image publishing. Application deployment is not performed by this workflow.
