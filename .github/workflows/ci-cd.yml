@@ -135,6 +135,7 @@ jobs:
       - name: SonarQube scan and Quality Gate
         uses: SonarSource/sonarqube-scan-action@v8.3.0
         with:
+          skipSignatureVerification: true
           args: >
             -Dsonar.qualitygate.wait=true
             -Dsonar.qualitygate.timeout=300
