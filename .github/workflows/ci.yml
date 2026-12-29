@@ -216,8 +216,86 @@ jobs:
           path: cloudopshub-image.tar
           retention-days: 1
 
+  
   # ==============================
-  # 6. PUSH APPROVED IMAGE
+  # 6. OWASP ZAP DAST SCAN
+  # ==============================
+  dast-scan:
+    name: OWASP ZAP DAST Scan
+    runs-on: ubuntu-latest
+
+    needs: trivy-image
+
+    timeout-minutes: 20
+
+    steps:
+      - name: Download scanned Docker image
+        uses: actions/download-artifact@v4
+        with:
+          name: scanned-docker-image
+          path: .
+
+      - name: Load Docker image
+        run: |
+          docker load -i cloudopshub-image.tar
+
+      - name: Create DAST network
+        run: |
+          docker network create dast-network
+
+      - name: Start temporary application
+        run: |
+          docker run -d \
+            --name cloudopshub-dast \
+            --network dast-network \
+            -p 127.0.0.1:8000:8000 \
+            "$IMAGE_NAME:${{ github.sha }}"
+
+      - name: Wait for application readiness
+        run: |
+          for i in {1..30}; do
+            if curl -fsS http://localhost:8000/openapi.json > /dev/null; then
+              echo "Application is ready"
+              exit 0
+            fi
+            sleep 5
+          done
+
+          docker logs cloudopshub-dast
+          exit 1
+
+      - name: Prepare ZAP report directory
+        run: |
+          mkdir -p zap-reports
+          chmod 777 zap-reports
+
+      - name: OWASP ZAP baseline scan
+        run: |
+          docker run --rm \
+            --network dast-network \
+            -v "${{ github.workspace }}/zap-reports:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py \
+            -t http://cloudopshub-dast:8000 \
+            -r zap-report.html \
+            -J zap-report.json
+
+      - name: Upload DAST security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-security-reports
+          path: zap-reports/
+          retention-days: 7
+
+      - name: Cleanup temporary environment
+        if: always()
+        run: |
+          docker rm -f cloudopshub-dast || true
+          docker network rm dast-network || true
+
+  # ==============================
+  # 7. PUSH APPROVED IMAGE
   # ==============================
   docker-push:
     name: Push image to Docker Hub
